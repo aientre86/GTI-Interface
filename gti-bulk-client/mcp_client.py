@@ -22,7 +22,6 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 import aiohttp
-from dotenv import dotenv_values, load_dotenv
 
 from abuseipdb import AbuseIPDBClient
 from extractor import build_record
@@ -50,48 +49,12 @@ CLIENT_DIR = Path(__file__).resolve().parent
 WORKSPACE_ROOT = CLIENT_DIR.parent
 GTI_SERVER_ROOT = WORKSPACE_ROOT / "mcp-security" / "server" / "gti"
 
-ENV_CANDIDATE_PATHS = [
-    CLIENT_DIR / ".env",
-    WORKSPACE_ROOT / ".env",
-    GTI_SERVER_ROOT / ".env",
-]
-
-# Load all .env files once at import so other keys (e.g. ABUSEIPDB_APIKEY_1) are available
-for _p in ENV_CANDIDATE_PATHS:
-    if _p.is_file():
-        load_dotenv(dotenv_path=_p, override=False)
-
-
-def resolve_vt_api_key(explicit_key: str | None = None) -> tuple[str, str | None]:
-    """Resolves the GTI / VirusTotal API key from explicit input, .env files, or environment.
-
-    Supports `VT_APIKEY`, `GTI_APIKEY`, or `APIKEY` in `.env` files.
-    Returns `(api_key, source_description)`.
-    """
-    if explicit_key and explicit_key.strip():
-        return explicit_key.strip(), "ui_input"
-
-    for env_path in ENV_CANDIDATE_PATHS:
-        if env_path.is_file():
-            load_dotenv(dotenv_path=env_path, override=False)
-            values = dotenv_values(env_path)
-            for key_name in ("VT_APIKEY", "GTI_APIKEY", "APIKEY"):
-                val = values.get(key_name)
-                if val and val.strip() and val.strip() != "your-vt-api-key-here":
-                    os.environ["VT_APIKEY"] = val.strip()
-                    return val.strip(), str(env_path)
-
-    for key_name in ("VT_APIKEY", "GTI_APIKEY", "APIKEY"):
-        env_val = os.getenv(key_name, "").strip()
-        if env_val and env_val != "your-vt-api-key-here":
-            os.environ["VT_APIKEY"] = env_val
-            return env_val, f"env:{key_name}"
-
-    return "", None
-
 
 class GTIBulkMCPClient:
-    """Client for executing bulk indicator searches against the GTI MCP Server."""
+    """Client for executing bulk indicator searches against the GTI MCP Server.
+
+    API keys are supplied per-request by the user (no server-side .env or env vars used).
+    """
 
     def __init__(
         self,
@@ -101,18 +64,18 @@ class GTIBulkMCPClient:
         transport: str = "stdio",
         server_root: Path = GTI_SERVER_ROOT,
     ) -> None:
-        resolved_key, self.api_key_source = resolve_vt_api_key(vt_api_key)
-        self.vt_api_key = resolved_key
-        cleaned_abuse_keys = [k.strip() for k in (abuseipdb_api_keys or []) if k and k.strip()]
-        self.abuseipdb_api_keys = cleaned_abuse_keys or None
+        self.vt_api_key = (vt_api_key or "").strip()
+        self.abuseipdb_api_keys = [k.strip() for k in (abuseipdb_api_keys or []) if k and k.strip()]
         self.max_concurrency = max(1, min(max_concurrency, 25))
         self.transport = transport
         self.server_root = server_root
         self._alias_cache: dict[str, asyncio.Future] = {}
         self.abuse = AbuseIPDBClient(keys=self.abuseipdb_api_keys)
+
     def _build_env(self) -> dict[str, str]:
         """Builds the environment dictionary for the GTI MCP server subprocess."""
         env = os.environ.copy()
+        env.pop("VT_APIKEY", None)
         if self.vt_api_key:
             env["VT_APIKEY"] = self.vt_api_key
         existing_py_path = env.get("PYTHONPATH", "")
@@ -307,7 +270,7 @@ class GTIBulkMCPClient:
             return []
 
         if any(i.valid for i in indicators) and not self.vt_api_key:
-            msg = {"error": "Missing VT_APIKEY. Set it in .env or enter it in the UI."}
+            msg = {"error": "Missing VirusTotal / GTI API key. Please enter your VT_APIKEY in the API Keys menu."}
             return [build_record(i, msg if i.valid else None) for i in indicators]
 
         self._alias_cache = {}

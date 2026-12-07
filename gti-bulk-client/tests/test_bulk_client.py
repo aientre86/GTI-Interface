@@ -345,13 +345,8 @@ def test_fastapi_endpoints():
     assert up_data["counts"]["hash"] == 1
     assert up_data["counts"]["url"] == 1
 
-    # 4. Optional APP_ACCESS_TOKEN guard
-    with patch.dict("os.environ", {"APP_ACCESS_TOKEN": "secret-token-123"}):
-        res_unauth = client.post("/api/parse", json={"text": "8.8.8.8"})
-        assert res_unauth.status_code == 401
-        res_auth = client.post(
-            "/api/parse",
-            json={"text": "8.8.8.8"},
-            headers={"X-Access-Token": "secret-token-123"},
-        )
-        assert res_auth.status_code == 200
+    # 4. BYOK check: server env vars must NOT be used when user omits keys
+    with patch.dict("os.environ", {"VT_APIKEY": "server-secret", "ABUSEIPDB_APIKEY_1": "abuse-secret"}):
+        c_no_key = GTIBulkMCPClient()
+        assert c_no_key.vt_api_key == ""
+        assert c_no_key.abuse.enabled is False

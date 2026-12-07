@@ -45,23 +45,12 @@ def default_max_age_days() -> int:
     return max((today - datetime(today.year, 1, 1).date()).days, 1)
 
 
-def load_abuseipdb_keys() -> list[str]:
-    """Reads AbuseIPDB keys from the environment (.env is loaded by mcp_client)."""
-    names = ("ABUSEIPDB_APIKEY_1", "ABUSEIPDB_APIKEY_2", "ABUSEIPDB_APIKEY")
-    keys: list[str] = []
-    for n in names:
-        v = os.getenv(n, "").strip()
-        if v and not v.startswith("your-") and v not in keys:
-            keys.append(v)
-    return keys
-
-
 class AbuseIPDBClient:
     """Async AbuseIPDB client with key rotation (100 calls/key) and a 1.1 s rate limit."""
 
     def __init__(self, keys: list[str] | None = None, limit_per_key: int = 100,
                  min_interval: float = 1.1, max_age_days: int | None = None) -> None:
-        self.keys = keys if keys is not None else load_abuseipdb_keys()
+        self.keys = [k.strip() for k in (keys or []) if k and k.strip()]
         self.limit = limit_per_key
         self.min_interval = min_interval
         self.max_age_days = max_age_days or default_max_age_days()

@@ -21,22 +21,19 @@ A Web UI dashboard and MCP client for bulk searching **File Hashes (MD5/SHA-1/SH
   - **IP-only AbuseIPDB fields**:
     `AbuseIPDB | abuseConfidenceScore`, `AbuseIPDB | countryCode`, `AbuseIPDB | domain`, `AbuseIPDB | hostnames`, `AbuseIPDB | isp`, `AbuseIPDB | lastReportedAt`, `AbuseIPDB | totalReports`, `AbuseIPDB | Web offences`, `AbuseIPDB | abuseipdb link`.
 
-## Quick Start
+## Quick Start (Bring Your Own API Keys)
 
-1. **Configure API keys in `gti-bulk-client/.env`**:
-   ```ini
-   VT_APIKEY=your-vt-api-key
-   ABUSEIPDB_APIKEY_1=your-abuseipdb-key-1
-   ABUSEIPDB_APIKEY_2=your-abuseipdb-key-2  # optional failover key
-   ```
+No `.env` file or server-side API key environment variables are required. Users enter their own keys directly in the **API Keys** menu in the browser UI (stored in `sessionStorage` for the active browser tab only):
+- **VirusTotal / GTI API Key** (required)
+- **AbuseIPDB Key 1 & Key 2** (optional, IP indicators only, auto-rotates after 100 calls or HTTP 429)
 
-2. **Start the Web UI Server**:
+1. **Start the Web UI Server**:
    ```powershell
    python gti-bulk-client/app.py
    ```
    Then open **http://127.0.0.1:8080** in your browser.
 
-3. **Run Tests**:
+2. **Run Tests**:
    ```powershell
    pytest gti-bulk-client/tests/test_bulk_client.py -v
    ```

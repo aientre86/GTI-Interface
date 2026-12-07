@@ -69,15 +69,15 @@
         </div>
       </div>
 
-      <!-- API Key Configuration -->
+      <!-- API Key Configuration (BYOK) -->
       <div class="relative flex items-center gap-2" id="apiKeyContainer">
-        <span id="envKeyBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-          VT_APIKEY Set
+        <span id="vtKeyBadge" onclick="toggleApiKeyPopover()" class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          VT Key Required
         </span>
-        <span id="abuseKeyBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-orange-500/10 text-orange-300 border border-orange-500/30 whitespace-nowrap">
+        <span id="abuseKeyBadge" onclick="toggleApiKeyPopover()" class="hidden cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-orange-500/10 text-orange-300 border border-orange-500/30 whitespace-nowrap">
           <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
-          AbuseIPDB Set
+          AbuseIPDB
         </span>
 
         <button
@@ -98,20 +98,21 @@
           class="hidden absolute right-0 top-full mt-2 w-80 bg-slate-900 border border-slate-700 rounded-xl p-4 shadow-2xl z-40 space-y-3"
         >
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span class="text-xs font-semibold text-white">Session API Key Overrides</span>
-            <span class="text-[10px] text-slate-400">Uses .env if blank</span>
+            <span class="text-xs font-semibold text-white">Your API Keys</span>
+            <span class="text-[10px] text-slate-400">Kept in browser session only</span>
           </div>
 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label for="vtApiKey" class="text-[11px] font-medium text-slate-300">VirusTotal / GTI Key</label>
-              <span id="vtKeyStatusText" class="text-[10px] text-slate-500">Not set in .env</span>
+              <span class="text-[10px] text-amber-300">Required</span>
             </div>
             <div class="relative flex items-center">
               <input
                 id="vtApiKey"
                 type="password"
-                placeholder="Override VT_APIKEY (optional)"
+                oninput="onUserKeyChange()"
+                placeholder="Enter your VirusTotal / GTI API key"
                 class="w-full bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg pl-3 pr-9 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
               />
               <button
@@ -132,13 +133,14 @@
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label for="abuseApiKey1" class="text-[11px] font-medium text-slate-300">AbuseIPDB Key 1 (Primary · 100/day)</label>
-              <span id="abuseKey1StatusText" class="text-[10px] text-slate-500">Not set in .env</span>
+              <span class="text-[10px] text-slate-500">IPs only</span>
             </div>
             <div class="relative flex items-center">
               <input
                 id="abuseApiKey1"
                 type="password"
-                placeholder="Override ABUSEIPDB_APIKEY_1 (optional)"
+                oninput="onUserKeyChange()"
+                placeholder="Enter AbuseIPDB key 1 (optional)"
                 class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 rounded-lg pl-3 pr-9 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
               />
               <button
@@ -159,13 +161,14 @@
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label for="abuseApiKey2" class="text-[11px] font-medium text-slate-300">AbuseIPDB Key 2 (Failover · 100/day)</label>
-              <span id="abuseKey2StatusText" class="text-[10px] text-slate-500">Not set in .env</span>
+              <span class="text-[10px] text-slate-500">Optional</span>
             </div>
             <div class="relative flex items-center">
               <input
                 id="abuseApiKey2"
                 type="password"
-                placeholder="Override ABUSEIPDB_APIKEY_2 (optional)"
+                oninput="onUserKeyChange()"
+                placeholder="Enter AbuseIPDB key 2 (optional)"
                 class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 rounded-lg pl-3 pr-9 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
               />
               <button
@@ -183,52 +186,22 @@
             </div>
           </div>
 
-          <div class="border-t border-slate-800 pt-3 space-y-2.5">
-            <div class="space-y-1">
-              <label for="backendApiUrl" class="text-[11px] font-medium text-slate-300">Backend API URL (for GitHub Pages)</label>
-              <div class="flex items-center gap-1.5">
-                <input
-                  id="backendApiUrl"
-                  type="url"
-                  placeholder="https://your-backend.onrender.com"
-                  class="flex-1 bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
-                />
-                <button
-                  type="button"
-                  onclick="saveBackendSettings()"
-                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-blue-600 hover:bg-blue-500 text-white transition"
-                >
-                  Save
-                </button>
-              </div>
-            </div>
-
-            <div class="space-y-1">
-              <div class="flex items-center justify-between">
-                <label for="appAccessToken" class="text-[11px] font-medium text-slate-300">Server Access Token (optional)</label>
-                <span id="accessTokenStatusText" class="text-[10px] text-slate-500">Not required</span>
-              </div>
-              <div class="relative flex items-center">
-                <input
-                  id="appAccessToken"
-                  type="password"
-                  onchange="saveBackendSettings(false)"
-                  placeholder="APP_ACCESS_TOKEN (if enabled on server)"
-                  class="w-full bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg pl-3 pr-9 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
-                />
-                <button
-                  type="button"
-                  onclick="toggleFieldVisibility('appAccessToken')"
-                  class="absolute right-2 text-slate-400 hover:text-slate-200 p-0.5 transition"
-                  title="Show / Hide Access Token"
-                  aria-label="Show or hide server access token"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                  </svg>
-                </button>
-              </div>
+          <div class="border-t border-slate-800 pt-3 space-y-1">
+            <label for="backendApiUrl" class="text-[11px] font-medium text-slate-300">Backend API URL (for GitHub Pages)</label>
+            <div class="flex items-center gap-1.5">
+              <input
+                id="backendApiUrl"
+                type="url"
+                placeholder="https://your-backend.onrender.com"
+                class="flex-1 bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
+              />
+              <button
+                type="button"
+                onclick="saveBackendSettings()"
+                class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-blue-600 hover:bg-blue-500 text-white transition"
+              >
+                Save
+              </button>
             </div>
           </div>
         </div>
@@ -557,34 +530,60 @@
       return DEFAULT_REMOTE_API_BASE.trim().replace(/\/+$/, '');
     }
 
-    function getAccessToken() {
-      const inputEl = document.getElementById('appAccessToken');
-      const val = inputEl ? inputEl.value.trim() : '';
-      return val || (localStorage.getItem('gti_access_token') || '').trim();
-    }
-
     function apiFetch(path, options = {}) {
       const base = getApiBase();
-      const headers = new Headers(options.headers || {});
-      const token = getAccessToken();
-      if (token) headers.set('X-Access-Token', token);
-      return fetch(`${base}${path}`, { ...options, headers });
+      return fetch(`${base}${path}`, options);
     }
 
     function saveBackendSettings(recheck = true) {
       const urlVal = (document.getElementById('backendApiUrl').value || '').trim().replace(/\/+$/, '');
-      const tokenVal = (document.getElementById('appAccessToken').value || '').trim();
       if (urlVal) localStorage.setItem('gti_api_base', urlVal);
       else localStorage.removeItem('gti_api_base');
-      if (tokenVal) localStorage.setItem('gti_access_token', tokenVal);
-      else localStorage.removeItem('gti_access_token');
       if (recheck) checkMcpStatus();
+    }
+
+    function onUserKeyChange() {
+      const vt = (document.getElementById('vtApiKey').value || '').trim();
+      const ab1 = (document.getElementById('abuseApiKey1').value || '').trim();
+      const ab2 = (document.getElementById('abuseApiKey2').value || '').trim();
+      if (vt) sessionStorage.setItem('gti_vt_key', vt); else sessionStorage.removeItem('gti_vt_key');
+      if (ab1) sessionStorage.setItem('gti_ab1_key', ab1); else sessionStorage.removeItem('gti_ab1_key');
+      if (ab2) sessionStorage.setItem('gti_ab2_key', ab2); else sessionStorage.removeItem('gti_ab2_key');
+      updateUserKeyBadges();
+    }
+
+    function updateUserKeyBadges() {
+      const vt = (document.getElementById('vtApiKey').value || '').trim();
+      const abCount = [
+        (document.getElementById('abuseApiKey1').value || '').trim(),
+        (document.getElementById('abuseApiKey2').value || '').trim()
+      ].filter(Boolean).length;
+
+      const vtBadge = document.getElementById('vtKeyBadge');
+      if (vt) {
+        vtBadge.className = 'cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap';
+        vtBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> VT Key Ready';
+      } else {
+        vtBadge.className = 'cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30 whitespace-nowrap';
+        vtBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> VT Key Required';
+      }
+
+      const abBadge = document.getElementById('abuseKeyBadge');
+      if (abCount > 0) {
+        abBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span> AbuseIPDB (${abCount} key${abCount === 1 ? '' : 's'})`;
+        abBadge.classList.remove('hidden');
+      } else {
+        abBadge.classList.add('hidden');
+      }
     }
 
     // Initialize dashboard and check MCP server status
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('backendApiUrl').value = getApiBase();
-      document.getElementById('appAccessToken').value = localStorage.getItem('gti_access_token') || '';
+      document.getElementById('vtApiKey').value = sessionStorage.getItem('gti_vt_key') || '';
+      document.getElementById('abuseApiKey1').value = sessionStorage.getItem('gti_ab1_key') || '';
+      document.getElementById('abuseApiKey2').value = sessionStorage.getItem('gti_ab2_key') || '';
+      updateUserKeyBadges();
       checkMcpStatus();
       setupDragAndDrop();
       document.addEventListener('keydown', (e) => {
@@ -603,7 +602,6 @@
 
     async function checkMcpStatus() {
       const badge = document.getElementById('mcpStatusBadge');
-      const envKeyBadge = document.getElementById('envKeyBadge');
       try {
         const res = await apiFetch('/api/status');
         const data = await res.json();
@@ -613,36 +611,6 @@
         } else {
           badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/30';
           badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> MCP Error`;
-        }
-        if (data.has_env_vt_apikey) {
-          envKeyBadge.classList.remove('hidden');
-          const vtTxt = document.getElementById('vtKeyStatusText');
-          vtTxt.textContent = 'Loaded from .env';
-          vtTxt.className = 'text-[10px] text-emerald-400';
-        }
-        if (data.has_abuseipdb_key) {
-          const abBadge = document.getElementById('abuseKeyBadge');
-          const count = data.abuseipdb_key_count || 1;
-          abBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span> AbuseIPDB (${count} key${count === 1 ? '' : 's'})`;
-          abBadge.classList.remove('hidden');
-        }
-        if (data.has_abuseipdb_key_1) {
-          const t1 = document.getElementById('abuseKey1StatusText');
-          t1.textContent = 'Loaded from .env';
-          t1.className = 'text-[10px] text-orange-300';
-        }
-        if (data.has_abuseipdb_key_2) {
-          const t2 = document.getElementById('abuseKey2StatusText');
-          t2.textContent = 'Loaded from .env';
-          t2.className = 'text-[10px] text-orange-300';
-        }
-        const tokTxt = document.getElementById('accessTokenStatusText');
-        if (data.requires_access_token) {
-          tokTxt.textContent = 'Required by server';
-          tokTxt.className = 'text-[10px] text-amber-300';
-        } else {
-          tokTxt.textContent = 'Not required';
-          tokTxt.className = 'text-[10px] text-slate-500';
         }
       } catch (err) {
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/30';
@@ -820,6 +788,13 @@
       const abuseApiKey1 = document.getElementById('abuseApiKey1').value.trim();
       const abuseApiKey2 = document.getElementById('abuseApiKey2').value.trim();
       const maxConcurrency = parseInt(document.getElementById('concurrencyInput').value || '5', 10);
+
+      if (!vtApiKey) {
+        document.getElementById('apiKeyPopover').classList.remove('hidden');
+        document.getElementById('vtApiKey').focus();
+        alert('Please enter your VirusTotal / GTI API key in the API Keys menu before running a search.');
+        return;
+      }
 
       if (!text.trim() && !uploadedCsvContent) {
         alert('Please paste indicators or upload a CSV file first.');

@@ -3,19 +3,17 @@
 from __future__ import annotations
 
 import asyncio
-import hmac
 import json
 import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from abuseipdb import load_abuseipdb_keys
 from extractor import CSV_COLUMNS, export_records_to_csv
 from ioc_parser import (
     ParsedIndicator,
@@ -23,7 +21,7 @@ from ioc_parser import (
     parse_bulk_text,
     parse_csv_content,
 )
-from mcp_client import GTI_SERVER_ROOT, GTIBulkMCPClient, resolve_vt_api_key
+from mcp_client import GTI_SERVER_ROOT, GTIBulkMCPClient
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -45,18 +43,6 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition", "X-CSV-Columns"],
 )
-
-
-def verify_access_token(x_access_token: str | None = Header(default=None)) -> None:
-    """Optional access token check when APP_ACCESS_TOKEN is configured on the server."""
-    expected = os.getenv("APP_ACCESS_TOKEN", "").strip()
-    if not expected:
-        return
-    if not x_access_token or not hmac.compare_digest(x_access_token.strip(), expected):
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid or missing access token. Enter the server access token in the API Keys menu.",
-        )
 
 
 if STATIC_DIR.exists():
@@ -148,9 +134,7 @@ async def index() -> Response:
 
 @app.get("/api/status")
 async def mcp_status() -> dict[str, Any]:
-    """Checks MCP server availability, available tools, and environment/.env API key status."""
-    resolved_key, key_source = resolve_vt_api_key()
-    has_env_key = bool(resolved_key)
+    """Checks MCP server availability and lists available tools (BYOK mode — no server keys stored)."""
     server_exists = (GTI_SERVER_ROOT / "gti_mcp" / "server.py").exists()
     tools: list[dict[str, Any]] = []
     error: str | None = None
@@ -162,17 +146,9 @@ async def mcp_status() -> dict[str, Any]:
         except Exception as exc:
             error = str(exc)
 
-    abuse_keys = load_abuseipdb_keys()
     return {
         "server_available": server_exists and error is None,
         "server_path": str(GTI_SERVER_ROOT / "gti_mcp" / "server.py"),
-        "has_env_vt_apikey": has_env_key,
-        "api_key_source": key_source,
-        "has_abuseipdb_key": bool(abuse_keys),
-        "abuseipdb_key_count": len(abuse_keys),
-        "has_abuseipdb_key_1": bool(os.getenv("ABUSEIPDB_APIKEY_1", "").strip() and not os.getenv("ABUSEIPDB_APIKEY_1", "").strip().startswith("your-")),
-        "has_abuseipdb_key_2": bool(os.getenv("ABUSEIPDB_APIKEY_2", "").strip() and not os.getenv("ABUSEIPDB_APIKEY_2", "").strip().startswith("your-")),
-        "requires_access_token": bool(os.getenv("APP_ACCESS_TOKEN", "").strip()),
         "mcp_tools_count": len(tools),
         "mcp_tools": tools,
         "bulk_mapped_tools": {
@@ -186,7 +162,7 @@ async def mcp_status() -> dict[str, Any]:
     }
 
 
-@app.post("/api/parse", dependencies=[Depends(verify_access_token)])
+@app.post("/api/parse")
 async def parse_indicators_endpoint(req: ParseTextRequest) -> dict[str, Any]:
     """Auto-detects indicator types from raw text and/or CSV content."""
     combined: list[ParsedIndicator] = []
@@ -213,7 +189,7 @@ async def parse_indicators_endpoint(req: ParseTextRequest) -> dict[str, Any]:
     return _summarize_parsed(combined)
 
 
-@app.post("/api/upload-csv", dependencies=[Depends(verify_access_token)])
+@app.post("/api/upload-csv")
 async def upload_csv_endpoint(
     file: UploadFile = File(...),
     deduplicate: bool = Form(True),
@@ -234,7 +210,7 @@ async def upload_csv_endpoint(
     return summary
 
 
-@app.post("/api/search", dependencies=[Depends(verify_access_token)])
+@app.post("/api/search")
 async def search_bulk_endpoint(req: BulkSearchRequest) -> dict[str, Any]:
     """Executes a bulk MCP search and returns all results as JSON + CSV text."""
     indicators = _resolve_indicators_from_request(req)
@@ -265,7 +241,7 @@ async def search_bulk_endpoint(req: BulkSearchRequest) -> dict[str, Any]:
     }
 
 
-@app.post("/api/search/stream", dependencies=[Depends(verify_access_token)])
+@app.post("/api/search/stream")
 async def search_bulk_stream_endpoint(req: BulkSearchRequest) -> StreamingResponse:
     """Streams bulk search progress and individual indicator results as NDJSON."""
     indicators = _resolve_indicators_from_request(req)
@@ -336,7 +312,7 @@ async def search_bulk_stream_endpoint(req: BulkSearchRequest) -> StreamingRespon
     )
 
 
-@app.post("/api/export-csv", dependencies=[Depends(verify_access_token)])
+@app.post("/api/export-csv")
 async def export_csv_endpoint(req: ExportCSVRequest) -> Response:
     """Generates a downloadable structured CSV file from search records."""
     csv_data = export_records_to_csv(req.records)
