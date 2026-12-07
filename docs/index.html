@@ -185,25 +185,6 @@
               </button>
             </div>
           </div>
-
-          <div class="border-t border-slate-800 pt-3 space-y-1">
-            <label for="backendApiUrl" class="text-[11px] font-medium text-slate-300">Backend API URL (for GitHub Pages)</label>
-            <div class="flex items-center gap-1.5">
-              <input
-                id="backendApiUrl"
-                type="url"
-                placeholder="https://your-backend.onrender.com"
-                class="flex-1 bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
-              />
-              <button
-                type="button"
-                onclick="saveBackendSettings()"
-                class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-blue-600 hover:bg-blue-500 text-white transition"
-              >
-                Save
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -511,8 +492,7 @@
   </div>
 
   <script>
-    // Set your deployed Render / Cloud Run backend URL here after Step 4 (e.g. 'https://gti-bulk-search.onrender.com').
-    // Leave empty when running locally, or set it from the "API Keys" menu in the UI.
+    // Injected automatically at deploy time from GitHub Actions secret BACKEND_API_URL.
     const DEFAULT_REMOTE_API_BASE = '';
 
     let uploadedCsvContent = null;
@@ -523,8 +503,6 @@
     let parseTimer = null;
 
     function getApiBase() {
-      const saved = (localStorage.getItem('gti_api_base') || '').trim().replace(/\/+$/, '');
-      if (saved) return saved;
       const host = window.location.hostname;
       if (host === 'localhost' || host === '127.0.0.1' || host === '') return '';
       return DEFAULT_REMOTE_API_BASE.trim().replace(/\/+$/, '');
@@ -533,13 +511,6 @@
     function apiFetch(path, options = {}) {
       const base = getApiBase();
       return fetch(`${base}${path}`, options);
-    }
-
-    function saveBackendSettings(recheck = true) {
-      const urlVal = (document.getElementById('backendApiUrl').value || '').trim().replace(/\/+$/, '');
-      if (urlVal) localStorage.setItem('gti_api_base', urlVal);
-      else localStorage.removeItem('gti_api_base');
-      if (recheck) checkMcpStatus();
     }
 
     function onUserKeyChange() {
@@ -579,7 +550,6 @@
 
     // Initialize dashboard and check MCP server status
     window.addEventListener('DOMContentLoaded', () => {
-      document.getElementById('backendApiUrl').value = getApiBase();
       document.getElementById('vtApiKey').value = sessionStorage.getItem('gti_vt_key') || '';
       document.getElementById('abuseApiKey1').value = sessionStorage.getItem('gti_ab1_key') || '';
       document.getElementById('abuseApiKey2').value = sessionStorage.getItem('gti_ab2_key') || '';
@@ -614,7 +584,7 @@
         }
       } catch (err) {
         badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/30';
-        badge.textContent = getApiBase() ? 'Backend Unreachable' : 'Set Backend URL';
+        badge.textContent = 'Backend Unreachable';
       }
     }
 
