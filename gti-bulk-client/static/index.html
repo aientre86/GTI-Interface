@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GTI Bulk Search — MCP Client Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#080d1a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1440px] mx-auto px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 font-bold text-lg shadow-inner">
+          GTI
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-lg font-semibold tracking-tight text-white">Google Threat Intelligence — Bulk MCP Client</h1>
+            <span id="mcpStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+              <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              Checking MCP Server...
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Deterministic bulk search for File Hashes, Domains, IP Addresses &amp; URLs (+ AbuseIPDB for IPs) via <code class="mono text-slate-300">gti_mcp</code>
+          </p>
+        </div>
+      </div>
+
+      <!-- API Key Configuration -->
+      <div class="relative flex items-center gap-2" id="apiKeyContainer">
+        <span id="envKeyBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          VT_APIKEY Set
+        </span>
+        <span id="abuseKeyBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-orange-500/10 text-orange-300 border border-orange-500/30 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
+          AbuseIPDB Set
+        </span>
+
+        <button
+          id="apiKeyMenuBtn"
+          type="button"
+          onclick="toggleApiKeyPopover()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition whitespace-nowrap"
+        >
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+          </svg>
+          <span>API Keys</span>
+        </button>
+
+        <!-- API Keys Dropdown Panel -->
+        <div
+          id="apiKeyPopover"
+          class="hidden absolute right-0 top-full mt-2 w-80 bg-slate-900 border border-slate-700 rounded-xl p-4 shadow-2xl z-40 space-y-3"
+        >
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+            <span class="text-xs font-semibold text-white">Session API Key Overrides</span>
+            <span class="text-[10px] text-slate-400">Uses .env if blank</span>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="vtApiKey" class="text-[11px] font-medium text-slate-300">VirusTotal / GTI Key</label>
+              <span id="vtKeyStatusText" class="text-[10px] text-slate-500">Not set in .env</span>
+            </div>
+            <div class="relative flex items-center">
+              <input
+                id="vtApiKey"
+                type="password"
+                placeholder="Override VT_APIKEY (optional)"
+                class="w-full bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg pl-3 pr-9 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
+              />
+              <button
+                type="button"
+                onclick="toggleFieldVisibility('vtApiKey')"
+                class="absolute right-2 text-slate-400 hover:text-slate-200 p-0.5 transition"
+                title="Show / Hide VT_APIKEY"
+                aria-label="Show or hide VirusTotal API key"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="abuseApiKey1" class="text-[11px] font-medium text-slate-300">AbuseIPDB Key 1 (Primary · 100/day)</label>
+              <span id="abuseKey1StatusText" class="text-[10px] text-slate-500">Not set in .env</span>
+            </div>
+            <div class="relative flex items-center">
+              <input
+                id="abuseApiKey1"
+                type="password"
+                placeholder="Override ABUSEIPDB_APIKEY_1 (optional)"
+                class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 rounded-lg pl-3 pr-9 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
+              />
+              <button
+                type="button"
+                onclick="toggleFieldVisibility('abuseApiKey1')"
+                class="absolute right-2 text-slate-400 hover:text-slate-200 p-0.5 transition"
+                title="Show / Hide AbuseIPDB Key 1"
+                aria-label="Show or hide AbuseIPDB API key 1"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="abuseApiKey2" class="text-[11px] font-medium text-slate-300">AbuseIPDB Key 2 (Failover · 100/day)</label>
+              <span id="abuseKey2StatusText" class="text-[10px] text-slate-500">Not set in .env</span>
+            </div>
+            <div class="relative flex items-center">
+              <input
+                id="abuseApiKey2"
+                type="password"
+                placeholder="Override ABUSEIPDB_APIKEY_2 (optional)"
+                class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 rounded-lg pl-3 pr-9 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
+              />
+              <button
+                type="button"
+                onclick="toggleFieldVisibility('abuseApiKey2')"
+                class="absolute right-2 text-slate-400 hover:text-slate-200 p-0.5 transition"
+                title="Show / Hide AbuseIPDB Key 2"
+                aria-label="Show or hide AbuseIPDB API key 2"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-800 pt-3 space-y-2.5">
+            <div class="space-y-1">
+              <label for="backendApiUrl" class="text-[11px] font-medium text-slate-300">Backend API URL (for GitHub Pages)</label>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="backendApiUrl"
+                  type="url"
+                  placeholder="https://your-backend.onrender.com"
+                  class="flex-1 bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
+                />
+                <button
+                  type="button"
+                  onclick="saveBackendSettings()"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-medium bg-blue-600 hover:bg-blue-500 text-white transition"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <label for="appAccessToken" class="text-[11px] font-medium text-slate-300">Server Access Token (optional)</label>
+                <span id="accessTokenStatusText" class="text-[10px] text-slate-500">Not required</span>
+              </div>
+              <div class="relative flex items-center">
+                <input
+                  id="appAccessToken"
+                  type="password"
+                  onchange="saveBackendSettings(false)"
+                  placeholder="APP_ACCESS_TOKEN (if enabled on server)"
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg pl-3 pr-9 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none mono"
+                />
+                <button
+                  type="button"
+                  onclick="toggleFieldVisibility('appAccessToken')"
+                  class="absolute right-2 text-slate-400 hover:text-slate-200 p-0.5 transition"
+                  title="Show / Hide Access Token"
+                  aria-label="Show or hide server access token"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-6 py-6 space-y-6">
+
+    <!-- Input & Auto-Detection Section -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left: Text Input & CSV Upload -->
+      <div class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white uppercase tracking-wider">1. Bulk Indicator Input</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Paste mixed indicators (MD5, SHA-1, SHA-256, Domains, IPv4/IPv6, URLs) or upload a CSV file. Defanged inputs (e.g. <code class="mono text-slate-300">hxxps://evil[.]com</code>) are automatically refanged.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="loadSampleIndicators()"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-blue-400 border border-slate-700 transition"
+            >
+              Load Sample Mix
+            </button>
+            <button
+              type="button"
+              onclick="clearAll()"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Textarea -->
+          <div class="md:col-span-2 flex flex-col">
+            <textarea
+              id="iocTextarea"
+              rows="7"
+              oninput="handleTextInput()"
+              placeholder="Paste indicators here (one per line, comma-separated, or whitespace-separated)...&#10;Examples:&#10;275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f&#10;virustotal.com&#10;8.8.8.8&#10;https://www.google.com/"
+              class="w-full flex-1 bg-slate-950 border border-slate-800 focus:border-blue-500 rounded-lg p-3 text-xs text-slate-200 placeholder-slate-600 focus:outline-none mono resize-y"
+            ></textarea>
+          </div>
+
+          <!-- CSV Drag & Drop Upload Box -->
+          <div class="flex flex-col gap-2">
+            <label
+              id="csvDropzone"
+              for="csvFileInput"
+              class="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-blue-500/70 rounded-lg p-4 bg-slate-950/60 hover:bg-slate-950 cursor-pointer transition text-center"
+            >
+              <svg class="w-8 h-8 text-blue-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span class="text-xs font-medium text-slate-200">Upload CSV or TXT File</span>
+              <span id="csvFilenameLabel" class="text-[11px] text-slate-400 mt-1 break-all">Click or drag &amp; drop file here</span>
+              <span class="text-[10px] text-slate-500 mt-2">Auto-detects indicator columns</span>
+              <input id="csvFileInput" type="file" accept=".csv,.txt,.tsv" class="hidden" onchange="handleCsvUpload(event)" />
+            </label>
+            <button
+              id="removeCsvBtn"
+              type="button"
+              onclick="clearCsvOnly()"
+              class="hidden w-full py-1.5 px-3 rounded-lg text-[11px] font-medium bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition"
+            >
+              Remove Uploaded File
+            </button>
+          </div>
+        </div>
+        <div id="inputSwitchNotice" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-1.5"></div>
+      </div>
+
+      <!-- Right: Auto-Detection Breakdown & Execution Controls -->
+      <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white uppercase tracking-wider">2. Auto-Detected Breakdown</h2>
+              <div id="activeSourceBadge" class="text-[11px] text-slate-400 mt-0.5">Active source: None</div>
+            </div>
+            <span id="totalDetectedBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-300 border border-blue-500/30 whitespace-nowrap">
+              0 Indicators
+            </span>
+          </div>
+
+          <!-- Type Pill Grid -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <div class="bg-slate-950 border border-slate-800/90 rounded-lg px-3 py-2 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-purple-300">File Hashes</div>
+                <div class="text-[10px] text-slate-500 mono">get_file_report</div>
+              </div>
+              <span id="countHash" class="text-base font-bold text-white mono">0</span>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800/90 rounded-lg px-3 py-2 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-cyan-300">Domains</div>
+                <div class="text-[10px] text-slate-500 mono">get_domain_report</div>
+              </div>
+              <span id="countDomain" class="text-base font-bold text-white mono">0</span>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800/90 rounded-lg px-3 py-2 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-emerald-300">IP Addresses</div>
+                <div class="text-[10px] text-slate-500 mono">get_ip_address_report + AbuseIPDB</div>
+              </div>
+              <span id="countIp" class="text-base font-bold text-white mono">0</span>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800/90 rounded-lg px-3 py-2 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-amber-300">URLs</div>
+                <div class="text-[10px] text-slate-500 mono">get_url_report</div>
+              </div>
+              <span id="countUrl" class="text-base font-bold text-white mono">0</span>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800/90 rounded-lg px-3 py-2 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-medium text-slate-400">Unrecognized / CVE</div>
+                <div class="text-[10px] text-slate-500">Skipped</div>
+              </div>
+              <span id="countUnknown" class="text-base font-bold text-slate-400 mono">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings & Search Action -->
+        <div class="space-y-3 pt-2 border-t border-slate-800">
+          <div class="flex items-center justify-between gap-4 text-xs">
+            <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+              <input id="deduplicateToggle" type="checkbox" checked onchange="scheduleLiveParse()" class="rounded bg-slate-950 border-slate-700 text-blue-600 focus:ring-0" />
+              <span>Deduplicate inputs</span>
+            </label>
+
+            <div class="flex items-center gap-2">
+              <label for="concurrencyInput" class="text-slate-400">Concurrency:</label>
+              <input
+                id="concurrencyInput"
+                type="number"
+                min="1"
+                max="20"
+                value="5"
+                class="w-14 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-center text-xs text-white mono"
+              />
+            </div>
+          </div>
+
+          <button
+            id="runSearchBtn"
+            type="button"
+            onclick="runBulkSearch()"
+            class="w-full py-2.5 px-4 rounded-lg font-semibold text-sm text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2"
+          >
+            <svg id="searchBtnIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <span id="searchBtnText">Run Bulk MCP Search</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Progress Bar (visible during / after search) -->
+    <section id="progressSection" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-4 shadow">
+      <div class="flex items-center justify-between text-xs mb-2">
+        <span id="progressStatusText" class="font-medium text-blue-300">Querying Google Threat Intelligence MCP Server...</span>
+        <span id="progressCounterText" class="mono text-slate-300">0 / 0 (0%)</span>
+      </div>
+      <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+        <div id="progressBarFill" class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 transition-all duration-200" style="width: 0%"></div>
+      </div>
+    </section>
+
+    <!-- Verdict KPI Summary Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">Total Processed</div>
+        <div id="kpiTotal" class="text-2xl font-bold text-white mt-1 mono">0</div>
+      </div>
+      <div class="bg-slate-900 border border-rose-900/50 rounded-xl p-4">
+        <div class="text-xs text-rose-400">Malicious</div>
+        <div id="kpiMalicious" class="text-2xl font-bold text-rose-400 mt-1 mono">0</div>
+      </div>
+      <div class="bg-slate-900 border border-amber-900/50 rounded-xl p-4">
+        <div class="text-xs text-amber-400">Suspicious</div>
+        <div id="kpiSuspicious" class="text-2xl font-bold text-amber-400 mt-1 mono">0</div>
+      </div>
+      <div class="bg-slate-900 border border-emerald-900/50 rounded-xl p-4">
+        <div class="text-xs text-emerald-400">Clean / Undetected</div>
+        <div id="kpiClean" class="text-2xl font-bold text-emerald-400 mt-1 mono">0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">Not Found / Errors</div>
+        <div id="kpiOther" class="text-2xl font-bold text-slate-300 mt-1 mono">0</div>
+      </div>
+    </section>
+
+    <!-- Results Table & CSV Export Section -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl shadow-lg overflow-hidden">
+      <!-- Toolbar -->
+      <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
+        <!-- Type Filter Tabs -->
+        <div class="flex flex-wrap items-center gap-1.5" id="typeFilterTabs">
+          <button onclick="setTypeFilter('all')" data-type="all" class="type-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white transition">All</button>
+          <button onclick="setTypeFilter('hash')" data-type="hash" class="type-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Hashes</button>
+          <button onclick="setTypeFilter('domain')" data-type="domain" class="type-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">Domains</button>
+          <button onclick="setTypeFilter('ip')" data-type="ip" class="type-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">IPs</button>
+          <button onclick="setTypeFilter('url')" data-type="url" class="type-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">URLs</button>
+        </div>
+
+        <!-- Search filter, Verdict filter & Export CSV button -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <input
+            id="tableSearchInput"
+            type="text"
+            oninput="renderTable()"
+            placeholder="Filter results..."
+            class="w-48 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+          />
+
+          <select
+            id="verdictFilterSelect"
+            onchange="renderTable()"
+            class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-blue-500"
+          >
+            <option value="all">All Verdicts</option>
+            <option value="malicious_group">Malicious</option>
+            <option value="suspicious_group">Suspicious</option>
+            <option value="clean_group">Clean / Undetected</option>
+            <option value="error_group">Not Found / Error</option>
+          </select>
+
+          <button
+            id="exportCsvBtn"
+            type="button"
+            onclick="downloadStructuredCsv()"
+            disabled
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition flex items-center gap-1.5 shadow"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Export Structured CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 bg-slate-950/60 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th class="py-3 px-4">Indicator</th>
+              <th class="py-3 px-3">Type</th>
+              <th class="py-3 px-3">Google TI Verdict</th>
+              <th class="py-3 px-3">GTI Score</th>
+              <th class="py-3 px-3">VT Detections</th>
+              <th class="py-3 px-4">AS Owner / Country</th>
+              <th class="py-3 px-4">Actors / Malware</th>
+              <th class="py-3 px-4">AbuseIPDB (Score · Reports · Offence)</th>
+              <th class="py-3 px-3">Last Seen ITW</th>
+              <th class="py-3 px-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="resultsTableBody" class="divide-y divide-slate-800/70 text-xs">
+            <tr>
+              <td colspan="10" class="py-12 text-center text-slate-500">
+                Enter indicators above or upload a CSV file, then click <strong class="text-slate-300">Run Bulk MCP Search</strong>.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- JSON / Detailed Report Inspection Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="text-sm font-semibold text-white mono">Indicator Details</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">
+          Close (Esc)
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-xs">
+        <div id="modalNormalizedGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        <div>
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Raw GTI MCP Server Tool Response</h4>
+          <pre id="modalRawJson" class="bg-slate-950 border border-slate-800 rounded-lg p-4 overflow-x-auto text-[11px] text-emerald-300 mono"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Set your deployed Render / Cloud Run backend URL here after Step 4 (e.g. 'https://gti-bulk-search.onrender.com').
+    // Leave empty when running locally, or set it from the "API Keys" menu in the UI.
+    const DEFAULT_REMOTE_API_BASE = '';
+
+    let uploadedCsvContent = null;
+    let uploadedCsvFilename = null;
+    let noticeTimer = null;
+    let searchRecords = [];
+    let currentTypeFilter = 'all';
+    let parseTimer = null;
+
+    function getApiBase() {
+      const saved = (localStorage.getItem('gti_api_base') || '').trim().replace(/\/+$/, '');
+      if (saved) return saved;
+      const host = window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1' || host === '') return '';
+      return DEFAULT_REMOTE_API_BASE.trim().replace(/\/+$/, '');
+    }
+
+    function getAccessToken() {
+      const inputEl = document.getElementById('appAccessToken');
+      const val = inputEl ? inputEl.value.trim() : '';
+      return val || (localStorage.getItem('gti_access_token') || '').trim();
+    }
+
+    function apiFetch(path, options = {}) {
+      const base = getApiBase();
+      const headers = new Headers(options.headers || {});
+      const token = getAccessToken();
+      if (token) headers.set('X-Access-Token', token);
+      return fetch(`${base}${path}`, { ...options, headers });
+    }
+
+    function saveBackendSettings(recheck = true) {
+      const urlVal = (document.getElementById('backendApiUrl').value || '').trim().replace(/\/+$/, '');
+      const tokenVal = (document.getElementById('appAccessToken').value || '').trim();
+      if (urlVal) localStorage.setItem('gti_api_base', urlVal);
+      else localStorage.removeItem('gti_api_base');
+      if (tokenVal) localStorage.setItem('gti_access_token', tokenVal);
+      else localStorage.removeItem('gti_access_token');
+      if (recheck) checkMcpStatus();
+    }
+
+    // Initialize dashboard and check MCP server status
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('backendApiUrl').value = getApiBase();
+      document.getElementById('appAccessToken').value = localStorage.getItem('gti_access_token') || '';
+      checkMcpStatus();
+      setupDragAndDrop();
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeDetailModal();
+          document.getElementById('apiKeyPopover').classList.add('hidden');
+        }
+      });
+      document.addEventListener('click', (e) => {
+        const container = document.getElementById('apiKeyContainer');
+        if (container && !container.contains(e.target)) {
+          document.getElementById('apiKeyPopover').classList.add('hidden');
+        }
+      });
+    });
+
+    async function checkMcpStatus() {
+      const badge = document.getElementById('mcpStatusBadge');
+      const envKeyBadge = document.getElementById('envKeyBadge');
+      try {
+        const res = await apiFetch('/api/status');
+        const data = await res.json();
+        if (data.server_available) {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> MCP Connected (${data.mcp_tools_count} tools)`;
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/30';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> MCP Error`;
+        }
+        if (data.has_env_vt_apikey) {
+          envKeyBadge.classList.remove('hidden');
+          const vtTxt = document.getElementById('vtKeyStatusText');
+          vtTxt.textContent = 'Loaded from .env';
+          vtTxt.className = 'text-[10px] text-emerald-400';
+        }
+        if (data.has_abuseipdb_key) {
+          const abBadge = document.getElementById('abuseKeyBadge');
+          const count = data.abuseipdb_key_count || 1;
+          abBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span> AbuseIPDB (${count} key${count === 1 ? '' : 's'})`;
+          abBadge.classList.remove('hidden');
+        }
+        if (data.has_abuseipdb_key_1) {
+          const t1 = document.getElementById('abuseKey1StatusText');
+          t1.textContent = 'Loaded from .env';
+          t1.className = 'text-[10px] text-orange-300';
+        }
+        if (data.has_abuseipdb_key_2) {
+          const t2 = document.getElementById('abuseKey2StatusText');
+          t2.textContent = 'Loaded from .env';
+          t2.className = 'text-[10px] text-orange-300';
+        }
+        const tokTxt = document.getElementById('accessTokenStatusText');
+        if (data.requires_access_token) {
+          tokTxt.textContent = 'Required by server';
+          tokTxt.className = 'text-[10px] text-amber-300';
+        } else {
+          tokTxt.textContent = 'Not required';
+          tokTxt.className = 'text-[10px] text-slate-500';
+        }
+      } catch (err) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/30';
+        badge.textContent = getApiBase() ? 'Backend Unreachable' : 'Set Backend URL';
+      }
+    }
+
+    function toggleApiKeyPopover() {
+      document.getElementById('apiKeyPopover').classList.toggle('hidden');
+    }
+
+    function toggleFieldVisibility(id) {
+      const input = document.getElementById(id);
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    function setupDragAndDrop() {
+      const dropzone = document.getElementById('csvDropzone');
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.add('border-blue-500', 'bg-slate-900');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('border-blue-500', 'bg-slate-900');
+        });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer?.files;
+        if (files && files.length > 0) {
+          readCsvFile(files[0]);
+        }
+      });
+    }
+
+    function showInputSwitchNotice(message) {
+      const el = document.getElementById('inputSwitchNotice');
+      el.textContent = message;
+      el.classList.remove('hidden');
+      if (noticeTimer) clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+    }
+
+    function updateActiveSourceBadge() {
+      const badge = document.getElementById('activeSourceBadge');
+      const hasText = document.getElementById('iocTextarea').value.trim().length > 0;
+      if (uploadedCsvContent && uploadedCsvFilename) {
+        badge.innerHTML = `Active source: <span class="text-emerald-400 font-medium mono">${escapeHtml(uploadedCsvFilename)}</span>`;
+      } else if (hasText) {
+        badge.innerHTML = `Active source: <span class="text-blue-400 font-medium">Pasted Text</span>`;
+      } else {
+        badge.textContent = 'Active source: None';
+      }
+    }
+
+    function clearCsvOnly(silent = false) {
+      const prevName = uploadedCsvFilename;
+      document.getElementById('csvFileInput').value = '';
+      uploadedCsvContent = null;
+      uploadedCsvFilename = null;
+      document.getElementById('csvFilenameLabel').textContent = 'Click or drag & drop file here';
+      document.getElementById('csvFilenameLabel').className = 'text-[11px] text-slate-400 mt-1 break-all';
+      document.getElementById('removeCsvBtn').classList.add('hidden');
+      updateActiveSourceBadge();
+      if (!silent) {
+        if (prevName) showInputSwitchNotice(`Removed uploaded file: ${prevName}`);
+        scheduleLiveParse();
+      }
+    }
+
+    function handleTextInput() {
+      const hasText = document.getElementById('iocTextarea').value.trim().length > 0;
+      if (hasText && uploadedCsvContent) {
+        const prevName = uploadedCsvFilename || 'CSV file';
+        clearCsvOnly(true);
+        showInputSwitchNotice(`Switched to pasted text — previously uploaded file (${prevName}) was automatically cleared.`);
+      }
+      updateActiveSourceBadge();
+      scheduleLiveParse();
+    }
+
+    function handleCsvUpload(event) {
+      const file = event.target.files?.[0];
+      if (file) {
+        readCsvFile(file);
+      }
+    }
+
+    function readCsvFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const hadText = document.getElementById('iocTextarea').value.trim().length > 0;
+        if (hadText) {
+          document.getElementById('iocTextarea').value = '';
+          showInputSwitchNotice(`Loaded ${file.name} — previously pasted text was automatically cleared.`);
+        }
+        uploadedCsvContent = e.target.result;
+        uploadedCsvFilename = file.name;
+        document.getElementById('csvFilenameLabel').textContent = `Loaded: ${file.name}`;
+        document.getElementById('csvFilenameLabel').className = 'text-[11px] text-emerald-400 font-medium mt-1 break-all';
+        document.getElementById('removeCsvBtn').classList.remove('hidden');
+        updateActiveSourceBadge();
+        scheduleLiveParse();
+      };
+      reader.readAsText(file);
+    }
+
+    function scheduleLiveParse() {
+      if (parseTimer) clearTimeout(parseTimer);
+      parseTimer = setTimeout(runLiveParse, 180);
+    }
+
+    async function runLiveParse() {
+      const text = document.getElementById('iocTextarea').value;
+      const deduplicate = document.getElementById('deduplicateToggle').checked;
+      try {
+        const res = await apiFetch('/api/parse', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text,
+            csv_content: uploadedCsvContent,
+            deduplicate
+          })
+        });
+        const data = await res.json();
+        updateCountsUI(data.counts);
+      } catch (err) {
+        console.error('Error parsing indicators:', err);
+      }
+    }
+
+    function updateCountsUI(counts) {
+      if (!counts) return;
+      document.getElementById('totalDetectedBadge').textContent = `${counts.total} Indicator${counts.total === 1 ? '' : 's'}`;
+      document.getElementById('countHash').textContent = counts.hash || 0;
+      document.getElementById('countDomain').textContent = counts.domain || 0;
+      document.getElementById('countIp').textContent = counts.ip || 0;
+      document.getElementById('countUrl').textContent = counts.url || 0;
+      document.getElementById('countUnknown').textContent = (counts.unknown || 0) + (counts.cve || 0);
+    }
+
+    function loadSampleIndicators() {
+      const sample = [
+        "# Sample Mixed Indicators (Hashes, Domains, IPs, URLs)",
+        "44d88612fea8a8f36de82e1278abb02f",
+        "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f",
+        "virustotal.com",
+        "8.8.8.8",
+        "hxxps://www.google[.]com/"
+      ].join('\n');
+      document.getElementById('iocTextarea').value = sample;
+      handleTextInput();
+    }
+
+    function clearAll() {
+      document.getElementById('iocTextarea').value = '';
+      clearCsvOnly(true);
+      document.getElementById('inputSwitchNotice').classList.add('hidden');
+      searchRecords = [];
+      updateCountsUI({ total: 0, hash: 0, domain: 0, ip: 0, url: 0, cve: 0, unknown: 0 });
+      updateKpis();
+      renderTable();
+      document.getElementById('progressSection').classList.add('hidden');
+      document.getElementById('exportCsvBtn').disabled = true;
+    }
+
+    async function runBulkSearch() {
+      const text = document.getElementById('iocTextarea').value;
+      const deduplicate = document.getElementById('deduplicateToggle').checked;
+      const vtApiKey = document.getElementById('vtApiKey').value.trim();
+      const abuseApiKey1 = document.getElementById('abuseApiKey1').value.trim();
+      const abuseApiKey2 = document.getElementById('abuseApiKey2').value.trim();
+      const maxConcurrency = parseInt(document.getElementById('concurrencyInput').value || '5', 10);
+
+      if (!text.trim() && !uploadedCsvContent) {
+        alert('Please paste indicators or upload a CSV file first.');
+        return;
+      }
+
+      const btn = document.getElementById('runSearchBtn');
+      const btnText = document.getElementById('searchBtnText');
+      btn.disabled = true;
+      btnText.textContent = 'Searching GTI MCP Server...';
+
+      searchRecords = [];
+      updateKpis();
+      renderTable();
+
+      const progressSec = document.getElementById('progressSection');
+      const progressBar = document.getElementById('progressBarFill');
+      const progressCounter = document.getElementById('progressCounterText');
+      const progressStatus = document.getElementById('progressStatusText');
+
+      progressSec.classList.remove('hidden');
+      progressBar.style.width = '2%';
+      progressStatus.textContent = 'Connecting to GTI MCP Server & dispatching tool calls...';
+      progressCounter.textContent = '0 / 0';
+
+      try {
+        const response = await apiFetch('/api/search/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text,
+            csv_content: uploadedCsvContent,
+            deduplicate,
+            vt_api_key: vtApiKey || null,
+            abuseipdb_api_key_1: abuseApiKey1 || null,
+            abuseipdb_api_key_2: abuseApiKey2 || null,
+            max_concurrency: maxConcurrency
+          })
+        });
+
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          throw new Error(errData.detail || `HTTP ${response.status}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const msg = JSON.parse(line);
+            if (msg.event === 'start') {
+              updateCountsUI(msg.parsed);
+              progressCounter.textContent = `0 / ${msg.total} (0%)`;
+            } else if (msg.event === 'result') {
+              searchRecords.push(msg.record);
+              const pct = Math.round((msg.completed / msg.total) * 100);
+              progressBar.style.width = `${pct}%`;
+              progressCounter.textContent = `${msg.completed} / ${msg.total} (${pct}%)`;
+              progressStatus.textContent = `Processed ${msg.record.Indicator} via ${msg.record.mcp_tool || 'parser'}...`;
+              updateKpis();
+              renderTable();
+            } else if (msg.event === 'complete') {
+              searchRecords = msg.records;
+              progressBar.style.width = '100%';
+              progressStatus.textContent = `Completed bulk search of ${msg.total} indicator${msg.total === 1 ? '' : 's'}.`;
+              document.getElementById('exportCsvBtn').disabled = searchRecords.length === 0;
+              updateKpis();
+              renderTable();
+            } else if (msg.event === 'error') {
+              progressStatus.textContent = `Error: ${msg.message}`;
+            }
+          }
+        }
+      } catch (err) {
+        progressStatus.textContent = `Search failed: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'Run Bulk MCP Search';
+      }
+    }
+
+    // Column order matches the CSV export (and IOC_IP_Investigation.py field names)
+    const GTI_FIELDS = [
+      'TI G_verdict', 'TI G_score', 'Virustotal | detections', 'Virustotal | as_owner',
+      'Virustotal | country', 'Virustotal | Certificate', 'Virustotal | tags', 'Virustotal | VT link',
+      'TI ICDC | Last_seen', 'TI ICDC | Associated_Actors', 'TI ICDC | Associated_Malware',
+      'Associated Threat Actor'
+    ];
+    const ABUSE_FIELDS = [
+      'AbuseIPDB | abuseConfidenceScore', 'AbuseIPDB | countryCode', 'AbuseIPDB | domain',
+      'AbuseIPDB | hostnames', 'AbuseIPDB | isp', 'AbuseIPDB | lastReportedAt',
+      'AbuseIPDB | totalReports', 'AbuseIPDB | Web offences', 'AbuseIPDB | abuseipdb link'
+    ];
+    const f = (r, k) => (r && r[k] !== undefined && r[k] !== null) ? r[k] : '';
+
+    function updateKpis() {
+      let mal = 0, susp = 0, clean = 0, other = 0;
+      for (const r of searchRecords) {
+        const v = (r.verdict || '').toUpperCase();
+        if (v === 'MALICIOUS') mal++;
+        else if (v === 'SUSPICIOUS') susp++;
+        else if (v === 'CLEAN') clean++;
+        else other++;
+      }
+      document.getElementById('kpiTotal').textContent = searchRecords.length;
+      document.getElementById('kpiMalicious').textContent = mal;
+      document.getElementById('kpiSuspicious').textContent = susp;
+      document.getElementById('kpiClean').textContent = clean;
+      document.getElementById('kpiOther').textContent = other;
+    }
+
+    function setTypeFilter(type) {
+      currentTypeFilter = type;
+      document.querySelectorAll('.type-tab').forEach(btn => {
+        btn.className = btn.dataset.type === type
+          ? 'type-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white transition'
+          : 'type-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      });
+      renderTable();
+    }
+
+    function getFilteredRecords() {
+      const searchVal = (document.getElementById('tableSearchInput').value || '').toLowerCase().trim();
+      const group = document.getElementById('verdictFilterSelect').value;
+
+      return searchRecords.filter(r => {
+        if (currentTypeFilter !== 'all' && r.type !== currentTypeFilter) return false;
+        const v = (r.verdict || '').toUpperCase();
+        if (group === 'malicious_group' && v !== 'MALICIOUS') return false;
+        if (group === 'suspicious_group' && v !== 'SUSPICIOUS') return false;
+        if (group === 'clean_group' && v !== 'CLEAN') return false;
+        if (group === 'error_group' && ['MALICIOUS', 'SUSPICIOUS', 'CLEAN'].includes(v)) return false;
+        if (searchVal) {
+          const hay = ['Indicator', 'Indicator Type', 'Status', ...GTI_FIELDS, ...ABUSE_FIELDS]
+            .map(k => f(r, k)).join(' ').toLowerCase();
+          if (!hay.includes(searchVal)) return false;
+        }
+        return true;
+      });
+    }
+
+    function getVerdictBadgeHtml(r) {
+      const group = (r.verdict || 'UNKNOWN').toUpperCase();
+      const label = f(r, 'TI G_verdict') || (['MALICIOUS', 'SUSPICIOUS', 'CLEAN'].includes(group) ? `${group}*` : group);
+      const cls = {
+        MALICIOUS: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+        SUSPICIOUS: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+        CLEAN: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+      }[group] || 'bg-slate-800 text-slate-400 border-slate-700';
+      const title = f(r, 'TI G_verdict') ? 'GTI assessment verdict' : '* No GTI verdict – derived from VT detections';
+      return `<span title="${title}" class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${cls}">${escapeHtml(label)}</span>`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function cell(text, extra = '') {
+      const t = (text === '' || text === null || text === undefined) ? '-' : text;
+      return `<td class="py-3 px-3 ${extra}" title="${escapeHtml(t)}">${escapeHtml(t)}</td>`;
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('resultsTableBody');
+      const filtered = getFilteredRecords();
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10" class="py-10 text-center text-slate-500">
+              ${searchRecords.length === 0
+                ? 'Enter indicators above or upload a CSV file, then click <strong class="text-slate-300">Run Bulk MCP Search</strong>.'
+                : 'No records match the current filter criteria.'}
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const realIdx = searchRecords.indexOf(r);
+        const gtiScore = f(r, 'TI G_score');
+        const owner = [f(r, 'Virustotal | as_owner'), f(r, 'Virustotal | country')].filter(Boolean).join(' · ');
+        const actors = [f(r, 'TI ICDC | Associated_Actors'), f(r, 'TI ICDC | Associated_Malware')].filter(Boolean).join(' | ');
+        const abuse = r.type === 'ip'
+          ? [f(r, 'AbuseIPDB | abuseConfidenceScore'), f(r, 'AbuseIPDB | totalReports'), f(r, 'AbuseIPDB | Web offences')]
+              .map(x => x === '' ? '-' : x).join(' · ')
+          : 'n/a';
+        const vtLink = f(r, 'Virustotal | VT link')
+          ? `<a href="${escapeHtml(r['Virustotal | VT link'])}" target="_blank" rel="noopener" class="text-blue-400 hover:underline px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 transition">VT</a>` : '';
+        const abLink = (r.type === 'ip' && f(r, 'AbuseIPDB | abuseipdb link'))
+          ? `<a href="${escapeHtml(r['AbuseIPDB | abuseipdb link'])}" target="_blank" rel="noopener" class="text-orange-300 hover:underline px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 transition">AbuseIPDB</a>` : '';
+        const status = f(r, 'Status');
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3 px-4 font-medium text-white mono break-all max-w-[240px]">
+              ${escapeHtml(f(r, 'Indicator'))}
+              ${status && status !== 'Found' ? `<div class="text-[10px] text-slate-500 font-normal mt-0.5">${escapeHtml(status)}</div>` : ''}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(f(r, 'Indicator Type'))}</span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">${getVerdictBadgeHtml(r)}</td>
+            ${cell(gtiScore, 'mono text-slate-200 whitespace-nowrap')}
+            ${cell(f(r, 'Virustotal | detections'), 'mono text-slate-200 whitespace-nowrap')}
+            ${cell(owner, 'text-slate-300 max-w-[200px] truncate')}
+            ${cell(actors, 'text-slate-300 max-w-[220px] truncate')}
+            ${cell(abuse, 'mono text-slate-300 max-w-[220px] truncate')}
+            ${cell((f(r, 'TI ICDC | Last_seen') || '').slice(0, 19).replace('T', ' '), 'mono text-[11px] text-slate-400 whitespace-nowrap')}
+            <td class="py-3 px-3 text-right whitespace-nowrap space-x-1">
+              ${vtLink}${abLink}
+              <button onclick="openDetailModal(${realIdx})" class="text-slate-200 hover:text-white px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">Inspect</button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function openDetailModal(index) {
+      const rec = searchRecords[index];
+      if (!rec) return;
+
+      document.getElementById('modalTitle').textContent = `${f(rec, 'Indicator')} (${f(rec, 'Indicator Type')})`;
+      document.getElementById('modalSubtitle').textContent =
+        `MCP Tool: ${rec.mcp_tool || 'N/A'} • Status: ${f(rec, 'Status') || '-'} • Latency: ${rec.elapsed_ms || 0} ms`;
+
+      const keys = rec.type === 'ip' ? [...GTI_FIELDS, ...ABUSE_FIELDS] : GTI_FIELDS;
+      document.getElementById('modalNormalizedGrid').innerHTML = keys.map(k => `
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+          <div class="text-[10px] uppercase tracking-wider ${k.startsWith('AbuseIPDB') ? 'text-orange-300/80' : 'text-slate-500'} font-semibold">${escapeHtml(k)}</div>
+          <div class="text-xs text-slate-200 mt-1 break-words mono">${escapeHtml(f(rec, k) === '' ? '-' : f(rec, k))}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('modalRawJson').textContent = JSON.stringify(rec.raw_data, null, 2);
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    async function downloadStructuredCsv() {
+      const recordsToExport = getFilteredRecords();
+      if (recordsToExport.length === 0) return;
+
+      try {
+        const res = await apiFetch('/api/export-csv', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ records: recordsToExport })
+        });
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gti_bulk_search_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        alert(`Failed to export CSV: ${err.message}`);
+      }
+    }
+  </script>
+</body>
+</html>
